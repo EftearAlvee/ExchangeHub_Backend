@@ -23,16 +23,27 @@ module.exports = (io) => {
 
     // User goes online
     socket.on('userOnline', async (userId) => {
-      await User.findByIdAndUpdate(userId, { 
-        isOnline: true,
-        lastSeen: new Date()
-      });
-      socket.broadcast.emit('userStatusUpdate', { userId, isOnline: true });
+      try {
+        await User.findByIdAndUpdate(userId, { 
+          isOnline: true,
+          lastSeen: new Date()
+        });
+        socket.broadcast.emit('userStatusUpdate', { userId, isOnline: true });
+      } catch (error) {
+        console.error('Error updating user online status:', error);
+      }
     });
 
     // Join conversation
     socket.on('joinConversation', (conversationId) => {
       socket.join(conversationId);
+      console.log(`User ${socket.id} joined conversation ${conversationId}`);
+    });
+
+    // Leave conversation
+    socket.on('leaveConversation', (conversationId) => {
+      socket.leave(conversationId);
+      console.log(`User ${socket.id} left conversation ${conversationId}`);
     });
 
     // Send message
@@ -55,14 +66,19 @@ module.exports = (io) => {
         await message.save();
         await message.populate('sender', 'name profilePicture');
 
-        // Update conversation last message
+        // Update conversation last message and timestamp
         await Conversation.findByIdAndUpdate(conversationId, {
           lastMessage: message._id,
           updatedAt: new Date()
         });
 
+        // Emit to all users in the conversation room
         io.to(conversationId).emit('newMessage', message);
+        
+        // Also emit a conversation update for the sidebar
+        io.to(conversationId).emit('conversationUpdated', conversationId);
       } catch (error) {
+        console.error('Error sending message:', error);
         socket.emit('error', { message: 'Failed to send message' });
       }
     });

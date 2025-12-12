@@ -10,6 +10,8 @@ const auth = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    
+    // FIX HERE: Use decoded.userId (not decoded.userId.userId)
     const user = await User.findById(decoded.userId);
     
     if (!user) {
@@ -17,8 +19,10 @@ const auth = async (req, res, next) => {
     }
 
     req.user = user;
+    req.token = token;
     next();
   } catch (error) {
+    console.error('Auth middleware error:', error.message);
     res.status(401).json({ error: 'Token is not valid' });
   }
 };
